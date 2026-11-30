@@ -1053,7 +1053,8 @@ def caption_headline(data):
 
 
 def caption_lines(data, headlines=None):
-    """The Telegram caption: the time and the charge, the city power, the lines of the event (`headlines`;
+    """The Telegram caption: the time and the charge, the city power, the share of Kyiv with power (when known),
+    the lines of the event (`headlines`;
     without them `caption_headline`), then the key facts of the chart in plain words, one fact a line,
     each with an emoji. The order and the words are the user's sample."""
     now = data['now']
@@ -1081,6 +1082,10 @@ def caption_lines(data, headlines=None):
                 text = text + f' Відключення за графіком {hhmm(start)}–{hhmm(stop)}.'
                 break
         lines.append(text)
+    # the mean share of Kyiv with power: None when both city sensors have no value
+    city_percent = data.get('city_percent')
+    if city_percent is not None:
+        lines.append(f'🏙️ Київ зі світлом: {city_percent:.0f}%.')
     lines.extend(headlines if headlines else [caption_headline(data)])
 
     stop_at = data['stop_at']
