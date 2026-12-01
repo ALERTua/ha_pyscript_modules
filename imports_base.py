@@ -42,6 +42,27 @@ MEDIA_PATH_BASE = Path('/config/www/media')
 EXTERNAL_MEDIA_BASE = '/local/media/'
 
 
+def _condition_true(expr):
+    """Return the value of a condition expression right now, with the rules of a trigger expression."""
+    try:
+        return bool(eval(expr))
+    except (NameError, AttributeError):
+        # eval raises for a missing entity and for `.old`; a trigger expression gives None for both
+        pass
+    except Exception as e:
+        log.warning(f"conditional: cannot evaluate {expr}: {type(e)} {e}")
+        return True
+
+    try:
+        # a zero timeout is no timeout, so the wait gets a small one
+        trig = task.wait_until(state_trigger=expr, state_check_now=True, timeout=0.01)
+    except Exception as e:
+        log.warning(f"conditional: cannot evaluate {expr}: {type(e)} {e}")
+        return True
+
+    return trig['trigger_type'] != 'timeout'
+
+
 def conditional(*conditions, and_=True, debug=False):
     """
     @conditional(
@@ -49,6 +70,8 @@ def conditional(*conditions, and_=True, debug=False):
         "sensor.example2 == 'off'",
         "sensor.example3 == 'on'",
     )
+
+    The conditions apply to each trigger and to a service call of the function.
     """
 
     if not conditions:
@@ -81,6 +104,11 @@ def conditional(*conditions, and_=True, debug=False):
         @functools.wraps(fn)
         @state_active(expr)
         def wrapper(*args, **kwargs):
+            # pyscript does not apply @state_active to a service call, so test the conditions here
+            if kwargs.get('trigger_type') == 'service' and not _condition_true(expr):
+                log.info(f"{getattr(fn, '__name__', fn)}: service call dropped, a condition is false: {expr}")
+                return None
+
             return fn(*args, **kwargs)
 
         return wrapper

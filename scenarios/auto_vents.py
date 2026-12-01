@@ -1,5 +1,4 @@
 from imports import *
-from entities.entity import Entity
 
 # # EXAMPLE
 # HUMIDITY_VERYHIGH = 75.0
@@ -77,14 +76,14 @@ def auto_vents(
             wanted_entity_id = [wanted_entity_id]
 
         for wanted_e_id in wanted_entity_id:
-            wanted_entity = Entity(wanted_e_id)
+            wanted_entity = entity(wanted_e_id)
             wanted_entity_friendly_name = wanted_entity.friendly_name()
             if trigger_name:
                 trigger_name = f" {trigger_name}"
 
         # skip the action when each wanted entity already has the wanted state;
         # a `continue` inside the loop above ends only that inner loop
-        if wanted_state and all(Entity(e).state() == wanted_state for e in wanted_entity_id):
+        if wanted_state and all(entity(e).state() == wanted_state for e in wanted_entity_id):
             continue
 
         tg_kwargs = {}

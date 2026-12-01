@@ -1,5 +1,4 @@
 from imports import *
-from entities.water_heater import WaterHeater
 
 DISCORD_CHATS = ['1262407979920261161']
 
@@ -29,7 +28,7 @@ def auto_boiler_control(
         return
 
     discount_period_e = entity(discount_period_eid)
-    boiler_e = WaterHeater(boiler_eid)
+    boiler_e = entity(boiler_eid)
     boiler_mode_current = boiler_e.state()
     boiler_is_off = boiler_e.is_off()
     boiler_away_mode_on = boiler_e.away_mode_on()
@@ -41,13 +40,13 @@ def auto_boiler_control(
         return
 
     target_temperature_e = entity(target_temperature_eid)
-    target_temperature_current = float_(target_temperature_e.state())
+    target_temperature_current = target_temperature_e.as_float()
     showers_e = entity(showers_eid)
-    showers_current = int_(showers_e.state())
+    showers_current = showers_e.as_int()
 
-    # the boiler drops off the network often; an unavailable value reads as -666 and would be "set"
-    if boiler_mode_current in UNK_O or not (
-        target_temperature_e.is_available() and showers_e.is_available()
+    # the boiler drops off the network often; an unavailable value is no number and would be "set"
+    if not (
+        boiler_e.is_available() and target_temperature_e.is_available() and showers_e.is_available()
     ):
         log.debug(f"{__name__}: boiler entities unavailable, skip")
         return
@@ -59,7 +58,7 @@ def auto_boiler_control(
         (showers_eid, showers_e),
     )
     for eid, e in e_checks:
-        if e is None:
+        if not e.exists():
             msg = f"{__name__}: entity not found: {eid}"
             log.error(msg)
             tools.telegram_message_alert_ha_private(msg)
@@ -80,7 +79,7 @@ def auto_boiler_control(
     current_temp = boiler_e.state('current_temperature')
     msg += f"\ncurrent_temp: {current_temp}"
 
-    bottom_temp = state.get('sensor.boiler_bottom_tank_water_temperature')
+    bottom_temp = entity('sensor.boiler_bottom_tank_water_temperature').state()
     msg += f"\nbottom_temp: {bottom_temp}"
 
     msg += f"\nshowers_remaining: {showers_current}"

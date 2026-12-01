@@ -96,7 +96,7 @@ def entity(entity_id, debug=False):
         from entities.companion import Companion
 
         output = Companion(entity_id)
-    elif domain == 'select':
+    elif domain in ('select', 'input_select'):
         from entities.select import Select
 
         output = Select(entity_id)
@@ -127,6 +127,12 @@ class Entity:
     @pyscript_compile
     def __eq__(self, other):
         return isinstance(other, Entity) and self.entity_id == other.entity_id
+
+    # a class with __eq__ gets no hash from Python, so a set or a dict key needs this one
+    # noinspection PyArgumentList
+    @pyscript_compile
+    def __hash__(self):
+        return hash(self.entity_id)
 
     # noinspection PyArgumentList
     @pyscript_compile
@@ -195,6 +201,48 @@ class Entity:
             eid = self.entity_id
             return state.get(eid)
 
+    def as_float(self, default=None, attr=None):
+        """
+        Return the state as a float, or `default` when the state is not a number.
+
+        With `attr`, read that attribute in place of the state.
+        """
+        try:
+            return float(self.state(attr))
+        except (TypeError, ValueError, OverflowError):
+            return default
+
+    def as_int(self, default=None, attr=None):
+        """
+        Return the state as an int, or `default` when the state is not a number.
+
+        With `attr`, read that attribute in place of the state.
+        """
+        try:
+            return int(float(self.state(attr)))
+        except (TypeError, ValueError, OverflowError):
+            return default
+
+    def wait_for(self, *states, timeout=None, hold=None) -> bool:
+        """
+        Wait until the entity has one of `states`. Return False after `timeout` seconds.
+
+        A state that the entity already has returns True at once.
+        `hold` is the number of seconds that the state must stay.
+
+        if entity(LAUNDRY_VALVE_COLD).wait_for('off', 'closed', timeout=21, hold=10):
+            ...
+        """
+        if not states:
+            raise ValueError(f"wait_for of {self.entity_id} needs a state")
+
+        trig = task.wait_until(
+            state_trigger=f"{self.entity_id} in {tuple(states)!r}",
+            timeout=timeout,
+            state_hold=hold,
+        )
+        return trig['trigger_type'] != 'timeout'
+
     def state_translated(self):
         return template.StateTranslated(hass)(self.entity_id)
 
@@ -234,9 +282,6 @@ class Entity:
         return _state == "unknown"
 
     def config_entry_id(self) -> str | None:
-        if self.ha_state is None:
-            return None
-
         if self.entity_id:
             ent = self.entity()
             if ent:

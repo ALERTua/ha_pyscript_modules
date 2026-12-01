@@ -62,7 +62,7 @@ def cloudy_by_weather():
     """True when WEATHER_SWITCH is on and the forecast cloud coverage is above the limit."""
     if state_of(WEATHER_SWITCH) != 'on':
         return False
-    coverage = number_or_none((state.getattr(WEATHER_EID) or {}).get('cloud_coverage'))
+    coverage = entity(WEATHER_EID).as_float(attr='cloud_coverage')
     return coverage is not None and coverage > CLOUD_COVERAGE_LIMIT
 
 
@@ -78,7 +78,7 @@ def illum_enabled(key):
 
 def is_hot():
     """True when the outside temperature is at or above HOT_TEMPERATURE."""
-    temperature = number_or_none(state_of(OUTSIDE_TEMPERATURE_SENSOR))
+    temperature = entity(OUTSIDE_TEMPERATURE_SENSOR).as_float()
     return temperature is not None and temperature >= HOT_TEMPERATURE
 
 
@@ -102,7 +102,7 @@ def set_light(sunny):
 @time_trigger('startup')
 def sun_light_state_on_load():
     """Take the light state from the current reading; a reading between the limits counts as sunny."""
-    lux = number_or_none(state_of(ILLUMINATION_SENSOR))
+    lux = entity(ILLUMINATION_SENSOR).as_float()
     _light['sunny'] = lux is None or lux > ILLUMINATION_CLOUDY
 
 

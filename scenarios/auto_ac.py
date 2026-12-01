@@ -78,7 +78,7 @@ DEFAULT_DISCORD_TARGET = '1111696430206287892'
 def turn_off(ac_entity, allow_turning_off=True, ac_action_wait=4):
     if not isinstance(ac_entity, Climate):
         if isinstance(ac_entity, str):
-            ac_entity = Climate(ac_entity)
+            ac_entity = entity(ac_entity)
         elif isinstance(ac_entity, Entity):
             ac_entity = Climate(ac_entity.entity_id)
 
@@ -175,10 +175,10 @@ def auto_ac(
     ac_entity_id = kwargs.get('ac_entity')
     assert ac_entity_id, f"ac_entity_id: {ac_entity_id}, kwargs: {kwargs}"
 
-    ac_entity = Climate(ac_entity_id)
+    ac_entity = entity(ac_entity_id)
     ac_precision = (
             kwargs.get('target_temp_step', None)
-            or float_(ac_entity.state('target_temp_step', PRECISION), default=PRECISION)
+            or ac_entity.as_float(default=PRECISION, attr='target_temp_step')
             or PRECISION
     )
 

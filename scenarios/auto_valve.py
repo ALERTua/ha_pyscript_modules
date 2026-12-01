@@ -64,13 +64,6 @@ CLOSE_VALVE_TIMEOUT = 120
 CLOSE_VALVE_SETTLE = 60
 
 
-def _read_number(entity_id):
-    try:
-        return float(state.get(entity_id))
-    except Exception:
-        return None
-
-
 def close_valve(
     valve_entity_id,
     position_entity_id,
@@ -97,8 +90,7 @@ def close_valve(
     )
     valve_entity.set_hvac_mode(restore_state)
     task.sleep(settle)
-    position = _read_number(position_entity_id)
-    return None if position is None else int(position)
+    return entity(position_entity_id).as_int()
 
 
 def auto_valve(
@@ -124,18 +116,18 @@ def auto_valve(
     )
 
     real_temp_entity = entity(real_temp_entity_id)
-    try:
-        real_temp = round(float(real_temp_entity.state()), 1)
-    except Exception:
+    real_temp = real_temp_entity.as_float()
+    if real_temp is None:
         if debug:
             log.debug(f"{real_temp_entity_id} is not a number. Breaking")
         return
+    real_temp = round(real_temp, 1)
     real_temp_friendly_name = real_temp_entity.friendly_name()
 
     valve_entity = entity(valve_entity_id)
     valve_state = valve_entity.state()
     # an unavailable valve takes no command, and its state is no valid hvac_mode
-    if valve_state in UNK_O:
+    if not valve_entity.is_available():
         if debug:
             log.debug(f"{valve_entity_id} is {valve_state}. Breaking")
         return
@@ -154,21 +146,18 @@ def auto_valve(
     valve_cur_temp = float(
         valve_entity.attrs().get('current_temperature', real_temp) or real_temp
     )
-    try:
-        valve_position = int(state.get(position_entity_id))
-    except:
-        valve_position = None
+    valve_position = entity(position_entity_id).as_int() if position_entity_id else None
 
     # vlv = f'{valve_friendly_name}({valve_position})' if valve_position is not None else valve_friendly_name
     vlv = valve_friendly_name
     wanted_temp_entity = entity(wanted_temp_entity_id)
     wanted_temp_entity_friendly_name = wanted_temp_entity.friendly_name()
-    try:
-        wanted_temp = round(float(wanted_temp_entity.state()), 1)
-    except Exception:
+    wanted_temp = wanted_temp_entity.as_float()
+    if wanted_temp is None:
         if debug:
             log.debug(f"{wanted_temp_entity_id} is not a number. Breaking")
         return
+    wanted_temp = round(wanted_temp, 1)
 
     msgs = DiscordMsgBucket(name=f"{__name__} for {vlv}", target=notification_channel)
     msgs_init = [
@@ -178,7 +167,8 @@ def auto_valve(
         f"current position: {valve_position}",
     ]
     msgs.msgs = msgs_init
-    reached_temp = closed_temp if closed_temp is not None else wanted_temp
+    # never above wanted: a closed_temp of 18 with wanted 17 would heat the room
+    reached_temp = min(closed_temp, wanted_temp) if closed_temp is not None else wanted_temp
 
     temp_diff = float(real_temp - wanted_temp)
     temp_diff = round(temp_diff, 1)

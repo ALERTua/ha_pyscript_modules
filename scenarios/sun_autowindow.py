@@ -214,9 +214,9 @@ def update_window(key):
     if not window_enabled(window):
         return
 
-    sun = state.getattr('sun.sun') or {}
-    azimuth = number_or_none(sun.get('azimuth'))
-    elevation = number_or_none(sun.get('elevation'))
+    sun = entity('sun.sun')
+    azimuth = sun.as_float(attr='azimuth')
+    elevation = sun.as_float(attr='elevation')
     if azimuth is None or elevation is None:
         return
 
@@ -296,7 +296,7 @@ def sun_autowindow_pause(**kwargs):
 @state_active(f"{PAUSE_SWITCH} == 'on'")
 def sun_autowindow_pause_reset():
     log.debug("Resetting Sun AutoWindow Pause")
-    input_boolean.turn_off(entity_id=PAUSE_SWITCH)
+    entity(PAUSE_SWITCH).turn_off()
 
 
 @task_unique('sun_office_autowindow', kill_me=True)
@@ -341,4 +341,4 @@ def sun_autowindow_disable(**kwargs):
         if state_of(_switch) in ['off', *UNK_O]:
             continue
         log.info(f"Turning {_switch} off")
-        input_boolean.turn_off(entity_id=_switch)
+        entity(_switch).turn_off()

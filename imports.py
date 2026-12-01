@@ -21,6 +21,9 @@ def entity_not_exists(entity_id):
 
 def entity_exists_1(entity_id, debug=False):
     _ = entity(entity_id)
+    # Keep the hass.states.get half. pyscript gives None for a missing entity only when the trigger watches its name.
+    # In a @state_trigger with `watch=` that omits this entity, the bare name raises NameError.
+    # The first half is false for a missing entity, so `and` never reads the bare name then.
     output = f"(hass.states.get('{entity_id}') not in {UNK_S} and {entity_id} not in {UNK_S}) "
     # output = f"{entity_id}.has_value()"
     if debug:
@@ -55,8 +58,22 @@ def entity_on(entity_id, debug=False):
         estate = e.state()
         log.debug(f"entity_on for {entity_id}: {e}: {estate}")
 
-    return f"(hass.states.get('{entity_id}') in ('on', 'home') or {entity_id} in ('on', 'home')) "
-    # return f"{entity_id} in ('on', 'home') "
+    return f"({entity_id} in ('on', 'home')) "
+
+
+def entity_changed(entity_id, to='on', old=None):
+    """
+    Return the trigger expression for one change of the entity to the state `to`.
+
+    With `old`, the state before the change must be `old`. Without it, the state before must differ from `to`.
+
+    @state_trigger(entity_changed(POWER, to='on', old='off'), watch=[POWER])
+    """
+    _ = entity(entity_id)
+    if old is None:
+        return f"({entity_id} == '{to}' and {entity_id}.old != '{to}') "
+
+    return f"({entity_id} == '{to}' and {entity_id}.old == '{old}') "
 
 
 def entity_not_on(entity_id):
@@ -67,8 +84,7 @@ def entity_not_on(entity_id):
 
 def entity_off(entity_id):
     _ = entity(entity_id)
-    return f"(hass.states.get('{entity_id}') in ('off', 'away') or {entity_id} in ('off', 'away')) "
-    # return f"{entity_id} in ('off', 'away') "
+    return f"({entity_id} in ('off', 'away')) "
 
 
 def entity_not_off(entity_id):
@@ -79,8 +95,7 @@ def entity_not_off(entity_id):
 
 def speaker_idle(entity_id):
     _ = entity(entity_id)
-    return f"(hass.states.get('{entity_id}') in ('off', 'on', 'idle') or {entity_id} in ('off', 'on', 'idle'))"
-    # return f"{entity_id} in ('off', 'on', 'idle') "
+    return f"({entity_id} in ('off', 'on', 'idle'))"
 
 
 def entity_last_seen_not_older_than(entity_id: str, **kwargs):

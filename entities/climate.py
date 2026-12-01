@@ -57,18 +57,12 @@ class Climate(Switch):
 
     def set_hvac_mode(self, hvac_mode, *args, **kwargs):
         # log.debug(f"set_hvac_mode for {self} to {hvac_mode}")
-        if self.ha_state is None:
-            return
-
         return climate.set_hvac_mode(
             entity_id=self.entity_id, hvac_mode=hvac_mode, *args, **kwargs
         )
 
     def set_preset_mode(self, preset_mode, *args, **kwargs):
         # log.debug(f"set_preset_mode for {self.as_str()} to {preset_mode}")
-        if self.ha_state is None:
-            return
-
         return climate.set_preset_mode(
             entity_id=self.entity_id, preset_mode=preset_mode, *args, **kwargs
         )
@@ -82,9 +76,6 @@ class Climate(Switch):
         *args,
         **kwargs,
     ):
-        if self.ha_state is None:
-            return
-
         # hvac_mode = hvac_mode or self.state()  # AC needs this, valves don't
         # log.debug(f"set_temperature for {self.as_str()} to hvac_mode: {hvac_mode} temperature: {temperature} target_temp_high: {target_temp_high} target_temp_low: {target_temp_low}")
         kw = dict(entity_id=self.entity_id)
@@ -106,9 +97,6 @@ class Climate(Switch):
         target:
         entity_id: climate.ac_office
         """
-        if self.ha_state is None:
-            return
-
         # log.debug(f"set_fan_mode for {self.as_str()} to {fan_mode}")
         return climate.set_fan_mode(
             entity_id=self.entity_id, fan_mode=fan_mode, *args, **kwargs

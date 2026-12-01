@@ -1,6 +1,5 @@
 # https://github.com/custom-components/pyscript
 # https://hacs-pyscript.readthedocs.io/en/stable/
-from homeassistant.config_entries import ConfigEntries
 from homeassistant.helpers.area_registry import AreaRegistry
 from homeassistant.helpers.device_registry import DeviceRegistry
 from homeassistant.helpers.entity_registry import EntityRegistry
@@ -131,4 +130,4 @@ class HA:
         return entity_helper.get_device_class(hass, entity_id)
 
     def config_entries(self):
-        return ConfigEntries(hass, self.config)
+        return hass.config_entries

@@ -49,24 +49,15 @@ class WaterHeater(Switch):
 
     def set_away_mode(self, away_mode):
         log.debug(f"set_away_mode for {self.as_str()} to {away_mode}")
-        if self.ha_state is None:
-            return
-
         return water_heater.set_away_mode(entity_id=self.entity_id, away_mode=away_mode)
 
     def set_operation_mode(self, operation_mode):
         log.debug(f"set_operation_mode for {self.as_str()} to {operation_mode}")
-        if self.ha_state is None:
-            return
-
         return water_heater.set_operation_mode(
             entity_id=self.entity_id, operation_mode=operation_mode
         )
 
     def set_temperature(self, operation_mode=None, temperature=None):
-        if self.ha_state is None:
-            return
-
         # log.debug(f"set_temperature for {self.as_str()} to operation_mode: {operation_mode} temperature: {temperature}")
         # hvac_mode = hvac_mode or self.state()  # AC needs this, valves don't
         kw = dict(entity_id=self.entity_id)

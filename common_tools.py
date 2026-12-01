@@ -199,8 +199,12 @@ def wait_speaker_idle(
     for entity_id in entity_ids:
         if (current_state := state.get(entity_id)) in off_states:
             # task_wait(media_player.turn_on, entity_id=entity_id)
-            if turn_on:
-                media_player.turn_on(entity_id=entity_id)
+            if not turn_on:
+                # a speaker that stays off never gets idle, so there is nothing to wait for
+                output.append(entity_id)
+                continue
+
+            media_player.turn_on(entity_id=entity_id)
         elif current_state in UNK_O:
             continue
         elif current_state in idle_states:
@@ -220,15 +224,13 @@ def wait_speaker_idle(
     if not output:
         return output
 
+    # log.info(f"wait started {state_hold}")
+    # Wait only for a busy speaker. With no speaker in the statement, pyscript has no state to watch,
+    # and the wait ends only by the timeout.
     if waiting:
         log.debug(f"Waiting for {entity_ids} idle state with: {statement}")
-    else:
-        state_hold = None
-        state_check_now = True
-    # log.info(f"wait started {state_hold}")
-    if turn_on:
         task.wait_until(
-            statement,
+            state_trigger=statement,
             timeout=timeout,
             state_hold=state_hold,
             state_check_now=state_check_now,
