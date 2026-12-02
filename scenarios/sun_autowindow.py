@@ -44,6 +44,8 @@ from scenarios.sun_illum_autowindow import (
 #      (sun_illum_autowindow.ILLUM_SWITCHES) is on: open by the step of the window (OPEN_STEP
 #      when absent) per update (forced). The sun triggers come every 2 to 4 minutes, so a full
 #      opening takes 20 to 40 minutes with 10 % steps, and hours with 1 % steps.
+#      The office cover updates on a clock instead: every minute, and every 2 minutes while
+#      the sun is at OFFICE_SLOW_ELEVATION or higher.
 #   3. Hot outside (sun_illum_autowindow.is_hot): close to the limit of the window.
 #   4. Otherwise the adaptive-cover formula, then the limit of the window.
 # A forced decision may open a cover, and it is sent once per change of the decision, so a cover
@@ -93,6 +95,7 @@ GLARE_DEPTH = 1.0  # metres of direct sun allowed into the room at sill height
 POSITION_STEP = 10  # the closed percentage is rounded up to this step to move the cover rarely
 POSITION_OPEN = 0
 OPEN_STEP = 10  # closed % that one update removes while there is no direct sun
+OFFICE_SLOW_ELEVATION = 10  # degrees; at or above it the office cover updates every 2 minutes, below it every minute
 
 AZIMUTH = 'sun.sun.azimuth'
 ELEVATION = 'sun.sun.elevation'
@@ -299,10 +302,21 @@ def sun_autowindow_pause_reset():
     entity(PAUSE_SWITCH).turn_off()
 
 
+def office_update_due(trigger_time):
+    """True on each minute, but only on even minutes while the sun is at OFFICE_SLOW_ELEVATION or higher."""
+    elevation = entity('sun.sun').as_float(attr='elevation')
+    if elevation is not None and elevation >= OFFICE_SLOW_ELEVATION:
+        return trigger_time.minute % 2 == 0
+    return True
+
+
 @task_unique('sun_office_autowindow', kill_me=True)
-@state_trigger(AZIMUTH, ELEVATION, WINDOWS['office']['switch'], ILLUM_SWITCHES['office'], PAUSE_SWITCH)
+@state_trigger(WINDOWS['office']['switch'], ILLUM_SWITCHES['office'], PAUSE_SWITCH)
+@time_trigger('cron(* * * * *)')
 @time_active(RANGE)
-def func_sun_office_autowindow(**kwargs):
+def func_sun_office_autowindow(trigger_type=None, trigger_time=None, **kwargs):
+    if trigger_type == 'time' and not office_update_due(trigger_time):
+        return
     update_window('office')
 
 

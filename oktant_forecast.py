@@ -79,8 +79,10 @@ Only `sensor.dtek_electricity` = `emergency` means an emergency.
 6. STEP 2: FORECAST OF THE CITY POWER (`grid_forecast`)
 =======================================================
 
-Input `grid_on`: the script reads `binary_sensor.oktant_a_invertor_grid`, the grid state that the inverter measures.
-Only while that sensor is not `on` or `off`, it takes `input_boolean.power` (the second line) or
+Input `grid_on`: the script reads `binary_sensor.oktant_a_invertor_grid_voltage`, a template helper that is `on`
+when a phase of the inverter grid input has more than 180 V. While it is not `on` or `off`, the script reads
+`binary_sensor.oktant_a_invertor_grid`, the grid connection of the inverter (it comes about 5 min after the voltage).
+Only while both are not `on` or `off`, it takes `input_boolean.power` (the second line) or
 `input_boolean.power_1_line` (the first line).
 The inverter has city power from either input.
 
