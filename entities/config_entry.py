@@ -13,6 +13,9 @@ class Config_Entry:
         config_entry_id = self.config_entry_id
         return hass.config_entries.async_get_known_entry(config_entry_id)
 
+    def title(self) -> str:
+        return self.hass_config_entry().title
+
     def disabled(self):
         ce = self.hass_config_entry()
         return ce.disabled_by
