@@ -113,6 +113,15 @@ class HA:
         entity_registry_ = self.entity_registry()
         return entity_registry_.async_get(entity_id_or_uuid=entity_id_or_uuid)
 
+    def entity_object(self, entity_id: str):
+        # the live object of the integration, not the registry entry of get_entity:
+        # it holds what only the integration has, for example the executor of an Overkiz device
+        domain = entity_id.split('.', 1)[0]
+        component = self.data.get('entity_components', {}).get(domain)
+        if component is None:
+            return None
+        return component.get_entity(entity_id)
+
     def resolve_entity_id(self, entity_id_or_uuid: str):
         entity_registry_ = self.entity_registry()
         return entity_registry.async_resolve_entity_id(

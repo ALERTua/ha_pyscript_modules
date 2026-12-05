@@ -1,6 +1,11 @@
 # https://github.com/custom-components/pyscript
+from pyoverkiz.models import Command
+
 from imports_base import *
+from entities.ha import HA
 from entities.switch import Switch
+
+ha = HA()
 
 
 class WaterHeater(Switch):
@@ -66,3 +71,16 @@ class WaterHeater(Switch):
         if temperature is not None:
             kw.update(temperature=temperature)
         return water_heater.set_temperature(**kw)
+
+    def overkiz_commands(self, *names):
+        """
+        Send Overkiz commands without parameters as one execution, through the session of the Overkiz integration.
+        For example overkiz_commands('refreshMiddleWaterTemperature', 'refreshBottomTankWaterTemperature').
+        Raises HomeAssistantError when the cloud refuses the execution.
+        """
+        entity_object = ha.entity_object(self.entity_id)
+        if entity_object is None or not hasattr(entity_object, 'executor'):
+            raise ValueError(f"{self.entity_id} is not an Overkiz entity")
+        commands = [Command(name=name) for name in names]
+        # pyscript awaits the coroutine of the native async method by itself
+        entity_object.executor.async_execute_commands(commands)
