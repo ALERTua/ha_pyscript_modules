@@ -5,7 +5,7 @@ from imports import *
 # only while WEATHER_SWITCH is on.
 
 ILLUMINATION_SENSOR = OFFICE_ILLUMINATION_SENSOR
-ILLUMINATION_CLOUDY = 2521  # lux at or below this value: no direct sun
+ILLUMINATION_CLOUDY = 2600  # lux at or below this value: no direct sun
 ILLUMINATION_SUNNY = 2850  # lux at or above this value: direct sun
 # Seconds the light must stay past a limit before the light state changes. The sensor sends
 # one reading a minute, so CLOUDY_HOLD = 150 needs three low readings in a row, and one short
@@ -16,7 +16,9 @@ WEATHER_SWITCH = 'input_boolean.sun_autowindow_weather'
 WEATHER_CLOUD_COVERAGE = f'{WEATHER_EID}.cloud_coverage'
 CLOUD_COVERAGE_LIMIT = 90  # percent of forecast cloud coverage above which it is cloudy
 OUTSIDE_TEMPERATURE_SENSOR = 'sensor.officeac_outside_temperature'
-HOT_TEMPERATURE = 28  # degrees C outside at or above which the covers close to their limit
+HOT_TEMPERATURE = (
+    28  # degrees C outside at or above which the covers close to their limit
+)
 
 # Light switch of each window. While it is off, no direct sun does not open that cover, and the
 # cover follows only the sun and the heat.
@@ -133,5 +135,7 @@ def sun_light_sunny(**kwargs):
 @state_trigger(WEATHER_CLOUD_COVERAGE)
 @time_active(RANGE)
 def sun_illum_autowindow(var_name=None, value=None, old_value=None, **kwargs):
-    log.debug(f"sun_illum_autowindow: {var_name}: {old_value} -> {value}, updating the covers")
+    log.debug(
+        f"sun_illum_autowindow: {var_name}: {old_value} -> {value}, updating the covers"
+    )
     update_covers()
