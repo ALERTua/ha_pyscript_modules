@@ -137,8 +137,15 @@ the same for the hours outside the window of the last 7 nights (decision of the 
   and without city power.
 - else: - load of the step (day or night load by the window).
 
+The generator needs a warm-up: after its start it idles for about 5 minutes before the inverter takes its power
+(2026-12-23: start 13:05:03, power 13:09:44). `make_battery` gets `generator_warmup_minutes`, the idle time that is
+still ahead after `generator_start`. In this time the load still takes energy from the battery. `generator_status`
+gives this number: the whole warm-up while the generator is off, the rest of it while the generator warms up, and 0
+when the inverter already takes the power. The run length of the advice (stop - start) includes the warm-up.
+The morning part of `chart_lines` starts without a warm-up, because 5 minutes do not show on the chart.
+
 The state is decided at the start of a step. A step that crosses an edge is cut there into parts: the window start
-or end, the start or end of an off interval, the generator start or stop. Without the cut, a step from 22:58 to
+or end, the start or end of an off interval, the end of the warm-up or the generator stop. Without the cut, a step from 22:58 to
 23:13 counted 15 minutes of the generator, and the chart showed the generator line rising after 23:00.
 `hours_until_empty` cuts its steps at the window edges in the same way.
 
@@ -172,6 +179,12 @@ end of this module, so that the chart and the caption say the same.
 
 9. STEP 5: ADVICE (`advise`)
 ============================
+
+The script gets `generator_running` from `generator_status`. The generator runs when the inverter takes its power
+(`binary_sensor.oktant_a_invertor_generator`) or when the generator gives voltage
+(`binary_sensor.oktant_a_invertor_generator_working`). A generator that gives voltage for `warmup_max_minutes` (10)
+or longer, while the inverter still takes no power from it and the city power is off, does not count as running:
+the battery gets no charge from it, so the warnings must go on.
 
 `advise` runs `simulate` without the generator first. `deficit_kwh` = -min_kwh when it is below zero.
 The state, in this order of checks:
@@ -467,9 +480,11 @@ def make_battery(
     window_start_minutes,
     window_end_minutes,
     step_minutes,
+    generator_warmup_minutes=0,
 ):
     """Numbers of the battery and of the load, as a dict. All energy is usable energy above the zero point.
 
+    `generator_warmup_minutes`: the idle time after a generator start, before the inverter takes its power.
     A dict and not a class: pyscript gives a method only a weak reference to its instance.
     """
     return {
@@ -485,6 +500,7 @@ def make_battery(
         'window_end_minutes': window_end_minutes,
         'step': timedelta(minutes=step_minutes),
         'step_hours': step_minutes / 60,
+        'generator_warmup': timedelta(minutes=generator_warmup_minutes),
     }
 
 
@@ -527,8 +543,9 @@ def simulate(
     """Run the forecast in steps from now to `end`.
 
     The generator runs from `generator_start` to `generator_stop` (None: no stop), only in its window and only while the city power is off.
-    While the city power or the generator runs, the load takes nothing from the battery.
-    A step that crosses an edge (the window start or end, the start or end of an outage, the generator start or stop)
+    In the warm-up after `generator_start` the inverter takes no power from the generator, so the load drains the battery.
+    While the city power is on or the generator gives power, the load takes nothing from the battery.
+    A step that crosses an edge (the window start or end, the start or end of an outage, the warm-up end, the generator stop)
     is cut at that edge, so that the generator never runs after the end of its window.
     Returns a dict: `min_kwh`, `empty_at` (first moment below zero, or None), `points` (list of (moment, usable kWh)).
     """
@@ -536,7 +553,10 @@ def simulate(
     lowest = usable
     empty_at = None
     points = [(now, usable)]
-    fixed_edges = [generator_start, generator_stop]
+    power_from = None
+    if generator_start is not None:
+        power_from = generator_start + battery['generator_warmup']
+    fixed_edges = [power_from, generator_stop]
     for start, stop in off_intervals:
         fixed_edges.append(start)
         fixed_edges.append(stop)
@@ -549,8 +569,8 @@ def simulate(
             hours = (cut - moment).total_seconds() / 3600
             grid = not is_off(moment, off_intervals)
             generator = (
-                generator_start is not None
-                and moment >= generator_start
+                power_from is not None
+                and moment >= power_from
                 and (generator_stop is None or moment < generator_stop)
                 and not grid
                 and generator_allowed(battery, moment)
@@ -727,6 +747,33 @@ def generator_run_end(battery, start, stop):
     if stop is None or stop > window_end:
         return window_end
     return stop
+
+
+def generator_status(
+    gives_power,
+    gives_voltage,
+    voltage_since,
+    now,
+    grid_on,
+    warmup_minutes,
+    warmup_max_minutes,
+):
+    """Tell if the generator runs, and how many minutes of its warm-up are still ahead: (running, minutes).
+
+    `gives_power`: the inverter takes the power of the generator. `gives_voltage`: the generator works, also in its
+    warm-up. `voltage_since`: the start of that voltage (None: unknown, then the warm-up starts now).
+    Without the city power, a generator that gives no power to the inverter for `warmup_max_minutes` does not count.
+    """
+    if gives_power:
+        return True, 0
+    if not gives_voltage:
+        return False, warmup_minutes
+    minutes = 0.0
+    if voltage_since is not None:
+        minutes = max(0.0, (now - voltage_since).total_seconds() / 60)
+    if not grid_on and minutes >= warmup_max_minutes:
+        return False, warmup_minutes
+    return True, max(0.0, warmup_minutes - minutes)
 
 
 def advise(
