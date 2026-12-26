@@ -19,7 +19,8 @@ Input of `draw(data, path, font_paths)`: a dict with
 - `window_start_minutes`, `window_end_minutes`: the generator window (minutes of the day).
 - `off_intervals`: list of (start, end) without city power.
 - `state`: the advice state (`not_needed`, `needed_later`, `start_now`, `running`, `outside_hours`).
-- `latest_start`, `stop_at`, `empty_at`: datetimes or None.
+- `latest_start`, `stop_at`, `empty_at`: datetimes or None. `stop_at` (the generator can stop) gets a dashed line
+  from its dot and its time under the axis, except at the window end, where the time stands already.
 - `empty_gen_at` (optional): datetime or None, the moment when the line with the generator goes empty.
 - `generator_hours`: hours of the generator run.
 - `title`, `badge`, `badge_level` ('act' or 'ok'), `lines` (the lines under the title) and `notes` (list of
@@ -95,8 +96,8 @@ LINE_LABEL_SHARES = [
     0.15,
     0.1,
 ]
-# the event times (latest start, inverter off) go to the second row under the axis
-EVENT_KINDS = ('start', 'empty', 'empty_gen')
+# the event times (latest start, generator stop, inverter off) go to the second row under the axis
+EVENT_KINDS = ('start', 'stop', 'empty', 'empty_gen')
 
 
 def _font(paths, size):
@@ -194,7 +195,8 @@ def axis_ticks(
     `kind` is 'now', 'key', 'start', a kind of `marks` or '' (an hour label). The labels of now, of the end of
     the generator window (23:00) and of the end of the forecast (07:00) always show. The latest start of the
     generator (`start`) always shows too, under the green dashed line, and so does each (moment, kind) of `marks`:
-    the moments when the inverter turns off ('empty' without the generator, 'empty_gen' with it).
+    the moment when the generator can stop ('stop') and the moments when the inverter turns off ('empty' without
+    the generator, 'empty_gen' with it).
     The event times (`EVENT_KINDS`) go to the second row, so an hour label gives way only to now, 23:00 and 07:00.
     """
     if forecast_end is None:
@@ -224,6 +226,16 @@ def axis_ticks(
         tick = tick + timedelta(hours=1)
     ticks.sort(key=lambda item: item[0])
     return ticks
+
+
+def stop_mark(stop_at, now, shown):
+    """The moment when the generator can stop, for its own mark under the axis, or None.
+
+    None for a stop that is not after `now`, and for a stop at one of `shown`: the axis has that time already.
+    """
+    if stop_at is None or stop_at <= now or stop_at in shown:
+        return None
+    return stop_at
 
 
 def _hits_line(center, direction, size, lines, moment_of, y_of, value_at):
@@ -436,8 +448,11 @@ def draw(data, path, font_paths):
     empty_gen_at = data.get('empty_gen_at') if points_gen else None
     if empty_gen_at is not None and empty_gen_at > forecast_end:
         empty_gen_at = None
-    marks = [(empty_at, 'empty'), (empty_gen_at, 'empty_gen')]
-    colors = {'start': GREEN, 'empty': ORANGE, 'empty_gen': GREEN}
+    stop_label = None
+    if points_gen:
+        stop_label = stop_mark(data['stop_at'], now, (window_end, forecast_end))
+    marks = [(stop_label, 'stop'), (empty_at, 'empty'), (empty_gen_at, 'empty_gen')]
+    colors = {'start': GREEN, 'stop': GREEN, 'empty': ORANGE, 'empty_gen': GREEN}
     row_right = [LEFT - 100.0, LEFT - 100.0]
     # the boxes of the axis texts as (row, left, right), and the words under a time: (center, words, color, row)
     row_boxes = []
@@ -453,8 +468,11 @@ def draw(data, path, font_paths):
         lx = max(LEFT - 20, min(x - width / 2, WIDTH - RIGHT - width))
         if row == 1:
             lx = max(lx, row_right[1] + 8)
-        elif lx < row_right[0] + 8 and not kind:
-            continue
+        elif not kind:
+            # an hour label also gives way when the mark of the stop time runs through its digits
+            crossed = stop_label is not None and lx <= x_of(stop_label) <= lx + width
+            if crossed or lx < row_right[0] + 8:
+                continue
         row_right[row] = lx + width
         d.line(
             [x, TOP + plot_h, x, TOP + plot_h + (34 if row else 8)],
@@ -463,11 +481,14 @@ def draw(data, path, font_paths):
         )
         d.text((lx, TOP + plot_h + 12 + 24 * row), label, fill=color, font=font)
         row_boxes.append((row, lx, lx + width))
-        # words under a time (the owner's choice): "зараз" under the time now, "Крайній старт" under the latest start
+        # words under a time (the owner's choice): "зараз" under the time now, "Крайній старт" under the latest
+        # start, "Можна вимкнути" under the stop of the generator
         if kind == 'now':
             under.append((lx + width / 2, 'зараз', TEXT, 1))
         elif kind == 'start':
             under.append((lx + width / 2, 'Крайній старт', GREEN, 2))
+        elif kind == 'stop':
+            under.append((lx + width / 2, 'Можна вимкнути', GREEN, 2))
 
     # each word goes to the first free row from its own row down, so that two words never overlap
     for center, words, color, row in under:
@@ -490,6 +511,14 @@ def draw(data, path, font_paths):
         for y in range(TOP, int(y_of(zero)) - 7, 14):
             d.line([x, y, x, y + 7], fill=GREEN, width=2)
         taken.append((x - 3, TOP, x + 3, y_of(zero)))
+
+    # the moment when the generator can stop: a dashed line from its dot down to the red zone, like the latest start
+    if stop_label is not None:
+        x = x_of(stop_label)
+        top = int(y_of(_interpolate(points_gen, stop_label))) + 10
+        for y in range(top, int(y_of(zero)) - 7, 14):
+            d.line([x, y, x, y + 7], fill=GREEN, width=2)
+        taken.append((x - 3, top, x + 3, y_of(zero)))
 
     # moments when the inverter turns off: a dashed line from the dot down to its time under the axis.
     # The text under the chart tells in words what each dot means.
