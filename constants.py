@@ -264,3 +264,10 @@ WEATHER_EID = 'weather.google'
 RAIN_INCOMING = 'input_boolean.rain_incoming'
 
 IN_VOLTAGE = 'sensor.ecoflow_input_voltage_combi'
+MIN_GOOD_VOLTAGE = 208
+# the grid can take the heavy loads (the wine fridge; the boiler has its own condition); use it with state_hold=HOLD_30M
+# 0 V while the power is on: the EcoFlow input breaker or protection, not the grid
+HEAVY_LOAD_ALLOWED = (
+    f"({POWER_SENSOR} == 'on' and {ELECTRICITY_SENSOR} != 'emergency'"
+    f" and not 0 < float_({IN_VOLTAGE}, default=0) < {MIN_GOOD_VOLTAGE})"
+)
